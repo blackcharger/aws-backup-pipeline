@@ -1,0 +1,27 @@
+{
+  "Rules": [
+    {
+      "ID": "ExpireNoncurrentVersions",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 180
+      },
+      "_comment": "180 days is deliberate, not arbitrary. Glacier Deep Archive bills a 180-day minimum per object, and that applies to noncurrent versions too. Setting this to 30 days saves nothing — you are charged for 180 regardless — and throws away recoverable copies you have already paid for.",
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 7
+      }
+    },
+    {
+      "ID": "ExpireDeleteMarkers",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "Expiration": {
+        "ExpiredObjectDeleteMarker": true
+      },
+      "_comment": "Housekeeping only. Removes delete markers left with no remaining noncurrent versions behind them."
+    }
+  ],
+  "_versioning_note": "Versioning must be enabled on the bucket for these rules to do anything. Versioning is what turns a destructive sync into a recoverable one: with --delete-during, a local deletion propagates within one backup cycle. Versioning converts that into a delete marker with the object still retrievable underneath.",
+  "_why_not_backup_dir": "rclone's --backup-dir is the obvious-looking alternative and it does not work here. It performs a server-side copy, and copying an object in DEEP_ARCHIVE requires restoring it first, so it fails on the bulk media prefix. Bucket versioning is the only control that behaves uniformly across every storage class in use."
+}

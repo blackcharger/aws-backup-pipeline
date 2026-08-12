@@ -1,0 +1,78 @@
+{
+  "Version": "2012-10-17",
+  "Id": "OffsiteBackupLeastPrivilege",
+  "_design_note": "This is the policy for the BACKUP principal only. It deliberately CANNOT read or delete object versions, and cannot create buckets. That is not an oversight — if bucket versioning is the control protecting you from ransomware, then the key sitting on the machine most likely to be compromised must not be able to reach the version history. Recovery is performed with a SEPARATE administrative identity that holds s3:GetObjectVersion and s3:ListBucketVersions. A single principal that can both write backups and delete their version history provides no protection at all.",
+  "_operational_note": "Because CreateBucket is denied, run rclone with --s3-no-check-bucket. Without it rclone attempts a bucket existence/create check on some operations and fails with AccessDenied on s3:CreateBucket even though the bucket plainly exists.",
+  "Statement": [
+    {
+      "Sid": "ListOnlyBackupPrefixes",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "media/*",
+            "database/*",
+            "configs/*",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadWriteBackupObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ],
+      "Resource": [
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET/media/*",
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET/database/*",
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET/configs/*"
+      ]
+    },
+    {
+      "Sid": "RestoreArchivedObjectsForRecovery",
+      "Effect": "Allow",
+      "Action": "s3:RestoreObject",
+      "Resource": "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET/media/*"
+    },
+    {
+      "Sid": "DenyBucketLevelAdministration",
+      "Effect": "Deny",
+      "Action": [
+        "s3:DeleteBucket",
+        "s3:DeleteBucketPolicy",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketVersioning",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketAcl",
+        "s3:PutEncryptionConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET",
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET/*"
+      ]
+    },
+    {
+      "Sid": "DenyReachingVersionHistory",
+      "Effect": "Deny",
+      "Action": [
+        "s3:DeleteObjectVersion",
+        "s3:GetObjectVersion",
+        "s3:ListBucketVersions",
+        "s3:PutBucketObjectLockConfiguration",
+        "s3:BypassGovernanceRetention"
+      ],
+      "Resource": [
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET",
+        "arn:aws:s3:::EXAMPLE-BACKUP-BUCKET/*"
+      ]
+    }
+  ]
+}
